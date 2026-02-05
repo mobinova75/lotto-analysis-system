@@ -1,0 +1,479 @@
+{% extends "base.html" %}
+
+{% block title %}통계 - 한국 로또 정보 시스템{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 페이지 헤더 -->
+    <div class="col-12 mb-4">
+        <h1 class="display-5">
+            <i class="bi bi-bar-chart-fill text-primary"></i> 통계 분석
+        </h1>
+        <p class="lead">로또 번호 출현 패턴과 통계를 분석합니다</p>
+    </div>
+
+    <!-- 내보내기 버튼 -->
+    <div class="col-12 mb-4">
+        <div class="btn-group">
+            <a href="/api/export/csv" class="btn btn-outline-primary" download>
+                <i class="bi bi-file-earmark-spreadsheet"></i> 전체 데이터 CSV
+            </a>
+            <a href="/api/export/statistics-csv" class="btn btn-outline-success" download>
+                <i class="bi bi-graph-up"></i> 통계 데이터 CSV
+            </a>
+        </div>
+    </div>
+
+    <!-- 번호별 출현 빈도 차트 -->
+    <div class="col-12 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-bar-chart-line"></i> 번호별 출현 빈도
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="frequencyChart" height="100"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- 최다/최소 출현 번호 -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-arrow-up-circle"></i> 최다 출현 번호 TOP 10
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="mostFrequent" class="table-responsive">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-success" role="status"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0">
+                    <i class="bi bi-arrow-down-circle"></i> 최소 출현 번호 TOP 10
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="leastFrequent" class="table-responsive">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-warning" role="status"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 홀짝 비율 -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-pie-chart"></i> 홀짝 비율
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="oddEvenChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- 번호 구간별 분포 -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-segmented-nav"></i> 번호 구간별 분포
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="rangeChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- 연속 번호 패턴 -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-link-45deg"></i> 연속 번호 패턴
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="consecutiveChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- 보너스 번호 분석 -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-star-fill"></i> 보너스 번호 TOP 10
+                </h5>
+            </div>
+            <div class="card-body" id="bonusStats">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-dark" role="status"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 번호 조합 분석 섹션 -->
+    <div class="col-12 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-purple text-white" style="background-color: #6f42c1;">
+                <h5 class="mb-0">
+                    <i class="bi bi-collection"></i> 번호 조합 분석
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-3">역대 로또 추첨에서 동시에 출현한 번호 조합을 분석합니다.</p>
+
+                <!-- 조합 크기 선택 탭 -->
+                <ul class="nav nav-tabs" id="combinationTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="combo2-tab" data-bs-toggle="tab" data-bs-target="#combo2" type="button" role="tab">2개 조합</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="combo3-tab" data-bs-toggle="tab" data-bs-target="#combo3" type="button" role="tab">3개 조합</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="combo4-tab" data-bs-toggle="tab" data-bs-target="#combo4" type="button" role="tab">4개 조합</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="combo5-tab" data-bs-toggle="tab" data-bs-target="#combo5" type="button" role="tab">5개 조합</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="combo6-tab" data-bs-toggle="tab" data-bs-target="#combo6" type="button" role="tab">6개 조합</button>
+                    </li>
+                </ul>
+
+                <div class="tab-content pt-3" id="combinationTabsContent">
+                    <div class="tab-pane fade show active" id="combo2" role="tabpanel">
+                        <div id="combinations2" class="table-responsive">
+                            <div class="text-center py-4">
+                                <div class="spinner-border text-primary" role="status"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="combo3" role="tabpanel">
+                        <div id="combinations3" class="table-responsive">
+                            <div class="text-center py-4">
+                                <div class="spinner-border text-primary" role="status"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="combo4" role="tabpanel">
+                        <div id="combinations4" class="table-responsive">
+                            <div class="text-center py-4">
+                                <div class="spinner-border text-primary" role="status"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="combo5" role="tabpanel">
+                        <div id="combinations5" class="table-responsive">
+                            <div class="text-center py-4">
+                                <div class="spinner-border text-primary" role="status"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="combo6" role="tabpanel">
+                        <div id="combinations6" class="table-responsive">
+                            <div class="text-center py-4">
+                                <div class="spinner-border text-primary" role="status"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let charts = {};
+
+    document.addEventListener('DOMContentLoaded', function() {
+        loadStatistics();
+        loadCombinationsAnalysis();
+    });
+
+    async function loadStatistics() {
+        try {
+            const response = await fetch('/api/statistics');
+            const data = await response.json();
+
+            renderFrequencyChart(data.number_frequency);
+            renderMostFrequent(data.most_frequent);
+            renderLeastFrequent(data.least_frequent);
+            renderOddEvenChart(data.odd_even_ratio);
+            renderRangeChart(data.number_ranges);
+            renderConsecutiveChart(data.consecutive_patterns);
+            renderBonusStats(data.bonus_frequency);
+        } catch (error) {
+            console.error('통계 로드 실패:', error);
+            showToast('통계 데이터를 불러올 수 없습니다.', 'danger');
+        }
+    }
+
+    async function loadCombinationsAnalysis() {
+        try {
+            const response = await fetch('/api/statistics/combinations?top_n=15');
+            const data = await response.json();
+
+            renderCombinations(2, data.combinations_2);
+            renderCombinations(3, data.combinations_3);
+            renderCombinations(4, data.combinations_4);
+            renderCombinations(5, data.combinations_5);
+            renderCombinations(6, data.combinations_6);
+        } catch (error) {
+            console.error('조합 분석 로드 실패:', error);
+        }
+    }
+
+    function renderCombinations(size, combinations) {
+        const container = document.getElementById(`combinations${size}`);
+        if (!combinations || combinations.length === 0) {
+            container.innerHTML = '<p class="text-muted">데이터가 없습니다.</p>';
+            return;
+        }
+
+        container.innerHTML = `
+            <table class="table table-sm table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 60px;">순위</th>
+                        <th>번호 조합</th>
+                        <th style="width: 100px;">출현 횟수</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${combinations.map((item, index) => `
+                        <tr>
+                            <td><span class="badge bg-secondary">${index + 1}</span></td>
+                            <td>
+                                ${item.numbers.map(num => `<span class="lotto-ball small">${num}</span>`).join(' ')}
+                            </td>
+                            <td><strong>${item.count}회</strong></td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    }
+
+    function renderFrequencyChart(frequency) {
+        const ctx = document.getElementById('frequencyChart');
+        const numbers = Object.keys(frequency).map(Number);
+        const counts = Object.values(frequency);
+
+        if (charts.frequency) charts.frequency.destroy();
+        charts.frequency = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: numbers,
+                datasets: [{
+                    label: '출현 횟수',
+                    data: counts,
+                    backgroundColor: 'rgba(13, 110, 253, 0.7)',
+                    borderColor: 'rgba(13, 110, 253, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    function renderMostFrequent(data) {
+        document.getElementById('mostFrequent').innerHTML = `
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>순위</th>
+                        <th>번호</th>
+                        <th>출현 횟수</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${data.map((item, index) => `
+                        <tr>
+                            <td>${index + 1}</td>
+                            <td><span class="lotto-ball small">${item.number}</span></td>
+                            <td><strong>${item.count}회</strong></td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    }
+
+    function renderLeastFrequent(data) {
+        document.getElementById('leastFrequent').innerHTML = `
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>순위</th>
+                        <th>번호</th>
+                        <th>출현 횟수</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${data.map((item, index) => `
+                        <tr>
+                            <td>${index + 1}</td>
+                            <td><span class="lotto-ball small">${item.number}</span></td>
+                            <td><strong>${item.count}회</strong></td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    }
+
+    function renderOddEvenChart(ratio) {
+        const ctx = document.getElementById('oddEvenChart');
+        const labels = Object.keys(ratio);
+        const values = Object.values(ratio);
+
+        if (charts.oddEven) charts.oddEven.destroy();
+        charts.oddEven = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: [
+                        'rgba(255, 99, 132, 0.7)',
+                        'rgba(54, 162, 235, 0.7)',
+                        'rgba(255, 206, 86, 0.7)',
+                        'rgba(75, 192, 192, 0.7)',
+                        'rgba(153, 102, 255, 0.7)',
+                        'rgba(255, 159, 64, 0.7)',
+                        'rgba(201, 203, 207, 0.7)'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+    }
+
+    function renderRangeChart(ranges) {
+        const ctx = document.getElementById('rangeChart');
+        const labels = Object.keys(ranges);
+        const values = Object.values(ranges);
+
+        if (charts.range) charts.range.destroy();
+        charts.range = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '출현 횟수',
+                    data: values,
+                    backgroundColor: 'rgba(108, 117, 125, 0.7)',
+                    borderColor: 'rgba(108, 117, 125, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    function renderConsecutiveChart(patterns) {
+        const ctx = document.getElementById('consecutiveChart');
+        const labels = ['없음', '2개', '3개', '4개', '5개', '6개'];
+        const values = Object.values(patterns);
+
+        if (charts.consecutive) charts.consecutive.destroy();
+        charts.consecutive = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: [
+                        'rgba(220, 53, 69, 0.7)',
+                        'rgba(255, 193, 7, 0.7)',
+                        'rgba(25, 135, 84, 0.7)',
+                        'rgba(13, 110, 253, 0.7)',
+                        'rgba(111, 66, 193, 0.7)',
+                        'rgba(214, 51, 132, 0.7)'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+    }
+
+    function renderBonusStats(frequency) {
+        const sorted = Object.entries(frequency)
+            .map(([num, count]) => ({ number: Number(num), count }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 10);
+
+        document.getElementById('bonusStats').innerHTML = `
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>순위</th>
+                        <th>보너스 번호</th>
+                        <th>출현 횟수</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${sorted.map((item, index) => `
+                        <tr>
+                            <td>${index + 1}</td>
+                            <td><span class="lotto-ball small bonus">${item.number}</span></td>
+                            <td><strong>${item.count}회</strong></td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    }
+</script>
+{% endblock %}

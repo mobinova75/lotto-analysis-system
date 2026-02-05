@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+
+{% block title %}메인 - 한국 로또 정보 시스템{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 페이지 헤더 -->
+    <div class="col-12 mb-4">
+        <h1 class="display-5">
+            <i class="bi bi-house-fill text-primary"></i> 메인 페이지
+        </h1>
+        <p class="lead">로또 번호 정보를 수집하고 분석합니다</p>
+    </div>
+
+    <!-- 최신 회차 카드 -->
+    <div class="col-12 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-trophy-fill"></i> 최신 회차
+                </h5>
+            </div>
+            <div class="card-body" id="latestDrawCard">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">로딩중...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 데이터 관리 -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-database-fill"></i> 데이터 관리
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="dataInfo" class="mb-3">
+                    <p class="text-muted">데이터 정보를 불러오는 중...</p>
+                </div>
+                <div class="d-grid gap-2">
+                    <button class="btn btn-success" id="updateBtn">
+                        <i class="bi bi-arrow-clockwise"></i> 데이터 업데이트
+                    </button>
+                    <button class="btn btn-outline-success" id="collectBtn">
+                        <i class="bi bi-download"></i> 전체 데이터 수집
+                    </button>
+                    <hr>
+                    <div class="mb-2">
+                        <label for="csvFileInput" class="form-label small">CSV 파일 업로드</label>
+                        <input type="file" class="form-control" id="csvFileInput" accept=".csv">
+                        <div class="form-text">
+                            <a href="/api/download/template" class="text-decoration-none">
+                                <i class="bi bi-download"></i> CSV 템플릿 다운로드
+                            </a>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline-primary" id="uploadCsvBtn">
+                        <i class="bi bi-file-earmark-arrow-up"></i> CSV 파일 업로드
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 빠른 통계 -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-graph-up"></i> 빠른 통계
+                </h5>
+            </div>
+            <div class="card-body" id="quickStats">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-info" role="status">
+                        <span class="visually-hidden">로딩중...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 최근 회차 테이블 -->
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-list-ol"></i> 최근 10회차
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive" id="recentDrawsTable">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-secondary" role="status">
+                            <span class="visually-hidden">로딩중...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // 페이지 로드 시 데이터 불러오기
+    document.addEventListener('DOMContentLoaded', function() {
+        loadLatestDraw();
+        loadDataInfo();
+        loadQuickStats();
+        loadRecentDraws();
+    });
+
+    // 최신 회차 불러오기
+    async function loadLatestDraw() {
+        try {
+            const response = await fetch('/api/latest');
+            const data = await response.json();
+
+            if (response.ok) {
+                document.getElementById('latestDrawCard').innerHTML = `
+                    <h3 class="mb-3">${data.draw_number}회차</h3>
+                    <p class="text-muted mb-3">추첨일: ${data.draw_date}</p>
+                    <div class="lotto-numbers mb-3">
+                        ${data.numbers.map(num => `<span class="lotto-ball">${num}</span>`).join('')}
+                        <span class="lotto-ball bonus">${data.bonus_number}</span>
+                    </div>
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <h6 class="text-muted">1등 당첨금</h6>
+                            <p class="fw-bold">${data.first_prize_amount.toLocaleString()}원</p>
+                        </div>
+                        <div class="col-md-4">
+                            <h6 class="text-muted">1등 당첨자</h6>
+                            <p class="fw-bold">${data.first_prize_winners}명</p>
+                        </div>
+                        <div class="col-md-4">
+                            <h6 class="text-muted">총 판매액</h6>
+                            <p class="fw-bold">${data.total_sell_amount.toLocaleString()}원</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                document.getElementById('latestDrawCard').innerHTML = `
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i> ${data.detail || '데이터가 없습니다.'}
+                    </div>
+                `;
+            }
+        } catch (error) {
+            document.getElementById('latestDrawCard').innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-x-circle"></i> 오류가 발생했습니다.
+                </div>
+            `;
+        }
+    }
+
+    // 데이터 정보 불러오기
+    async function loadDataInfo() {
+        try {
+            const response = await fetch('/api/info');
+            const data = await response.json();
+
+            if (data.has_data) {
+                document.getElementById('dataInfo').innerHTML = `
+                    <p><strong>총 회차:</strong> ${data.total_draws}회</p>
+                    <p><strong>마지막 업데이트:</strong> ${new Date(data.last_updated).toLocaleString('ko-KR')}</p>
+                `;
+            } else {
+                document.getElementById('dataInfo').innerHTML = `
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i> 저장된 데이터가 없습니다. 데이터를 수집해주세요.
+                    </div>
+                `;
+            }
+        } catch (error) {
+            console.error('데이터 정보 로드 실패:', error);
+        }
+    }
+
+    // 빠른 통계 불러오기
+    async function loadQuickStats() {
+        try {
+            const response = await fetch('/api/statistics/most-frequent?top_n=5');
+            const data = await response.json();
+
+            document.getElementById('quickStats').innerHTML = `
+                <h6 class="mb-3">최다 출현 번호 TOP 5</h6>
+                <ul class="list-group">
+                    ${data.map(item => `
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span class="lotto-ball small">${item.number}</span>
+                            <span class="badge bg-info rounded-pill">${item.count}회</span>
+                        </li>
+                    `).join('')}
+                </ul>
+            `;
+        } catch (error) {
+            document.getElementById('quickStats').innerHTML = `
+                <div class="alert alert-warning">
+                    통계 데이터를 불러올 수 없습니다.
+                </div>
+            `;
+        }
+    }
+
+    // 최근 회차 불러오기
+    async function loadRecentDraws() {
+        try {
+            const latestResponse = await fetch('/api/latest');
+            const latestData = await latestResponse.json();
+
+            if (!latestResponse.ok) {
+                throw new Error('최신 회차 정보를 가져올 수 없습니다.');
+            }
+
+            const latestNum = latestData.draw_number;
+            const startNum = Math.max(1, latestNum - 9);
+
+            const response = await fetch(`/api/draws?start=${startNum}&end=${latestNum}`);
+            const data = await response.json();
+
+            const draws = data.draws.sort((a, b) => b.draw_number - a.draw_number);
+
+            document.getElementById('recentDrawsTable').innerHTML = `
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>회차</th>
+                            <th>추첨일</th>
+                            <th>당첨번호</th>
+                            <th>보너스</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${draws.map(draw => `
+                            <tr>
+                                <td><strong>${draw.draw_number}</strong></td>
+                                <td>${draw.draw_date}</td>
+                                <td>
+                                    ${draw.numbers.map(num => `<span class="lotto-ball small">${num}</span>`).join(' ')}
+                                </td>
+                                <td>
+                                    <span class="lotto-ball small bonus">${draw.bonus_number}</span>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        } catch (error) {
+            document.getElementById('recentDrawsTable').innerHTML = `
+                <div class="alert alert-warning">
+                    최근 회차를 불러올 수 없습니다.
+                </div>
+            `;
+        }
+    }
+
+    // 업데이트 버튼
+    document.getElementById('updateBtn').addEventListener('click', async function() {
+        showLoading();
+        try {
+            const response = await fetch('/api/update', { method: 'POST' });
+            const data = await response.json();
+
+            hideLoading();
+            showToast(data.message, 'success');
+
+            // 페이지 새로고침
+            setTimeout(() => location.reload(), 1000);
+        } catch (error) {
+            hideLoading();
+            showToast('업데이트 실패: ' + error.message, 'danger');
+        }
+    });
+
+    // 전체 수집 버튼
+    document.getElementById('collectBtn').addEventListener('click', async function() {
+        if (!confirm('전체 데이터 수집은 시간이 오래 걸릴 수 있습니다. 계속하시겠습니까?')) {
+            return;
+        }
+
+        showLoading();
+        try {
+            const response = await fetch('/api/collect', { method: 'POST' });
+            const data = await response.json();
+
+            hideLoading();
+            showToast(data.message, 'success');
+        } catch (error) {
+            hideLoading();
+            showToast('수집 실패: ' + error.message, 'danger');
+        }
+    });
+
+    // CSV 업로드 버튼
+    document.getElementById('uploadCsvBtn').addEventListener('click', async function() {
+        const fileInput = document.getElementById('csvFileInput');
+        const file = fileInput.files[0];
+
+        if (!file) {
+            showToast('CSV 파일을 선택해주세요.', 'warning');
+            return;
+        }
+
+        if (!file.name.endsWith('.csv')) {
+            showToast('CSV 파일만 업로드 가능합니다.', 'warning');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        showLoading();
+        try {
+            const response = await fetch('/api/upload/csv', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            hideLoading();
+
+            if (response.ok) {
+                showToast(data.message, 'success');
+                // 페이지 새로고침
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast('업로드 실패: ' + data.detail, 'danger');
+            }
+        } catch (error) {
+            hideLoading();
+            showToast('업로드 실패: ' + error.message, 'danger');
+        }
+    });
+</script>
+{% endblock %}

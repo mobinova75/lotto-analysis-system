@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+
+{% block title %}번호 추천 - 한국 로또 정보 시스템{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 페이지 헤더 -->
+    <div class="col-12 mb-4">
+        <h1 class="display-5">
+            <i class="bi bi-lightbulb-fill text-warning"></i> 이번주 로또 번호 추천
+        </h1>
+        <p class="lead">역대 당첨 데이터 분석을 기반으로 한 번호 추천</p>
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i>
+            <strong>안내:</strong> 본 추천은 과거 데이터 통계 분석에 기반한 것으로, 당첨을 보장하지 않습니다.
+            로또는 완전한 확률 게임이며, 책임감 있는 구매를 권장합니다.
+        </div>
+    </div>
+
+    <!-- 추천 번호 카드들 -->
+    <div class="col-12 mb-4">
+        <div class="card shadow">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0">
+                    <i class="bi bi-stars"></i> 추천 번호 (보너스 포함)
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="recommendationsContainer" class="row">
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-warning" role="status"></div>
+                        <p class="mt-2">추천 번호 생성 중...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 보너스 번호 빈도 -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-star-fill"></i> 보너스 번호 TOP 10
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="bonusFrequency" class="table-responsive">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-success" role="status"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 핵심 4개 조합 -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-collection"></i> 핵심 4개 조합 (3회 이상 출현)
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="top4Combinations" class="table-responsive">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5개 조합 분석 -->
+    <div class="col-12 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-purple text-white" style="background-color: #6f42c1;">
+                <h5 class="mb-0">
+                    <i class="bi bi-trophy"></i> 5개 조합 (2회 이상 출현) + 보너스 번호
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="top5Combinations">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 최다 출현 번호 -->
+    <div class="col-12 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-fire"></i> 최다 출현 번호 TOP 15
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="mostFrequent">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-info" role="status"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        loadRecommendations();
+    });
+
+    async function loadRecommendations() {
+        try {
+            const response = await fetch('/api/recommendations');
+            const data = await response.json();
+
+            renderRecommendations(data.recommendations);
+            renderBonusFrequency(data.bonus_frequency);
+            renderTop4Combinations(data.top_4_combinations);
+            renderTop5Combinations(data.top_5_combinations);
+            renderMostFrequent(data.most_frequent_numbers);
+        } catch (error) {
+            console.error('추천 데이터 로드 실패:', error);
+            document.getElementById('recommendationsContainer').innerHTML = `
+                <div class="col-12 text-center text-danger">
+                    <i class="bi bi-exclamation-triangle"></i> 데이터를 불러올 수 없습니다.
+                </div>
+            `;
+        }
+    }
+
+    function renderRecommendations(recommendations) {
+        const container = document.getElementById('recommendationsContainer');
+
+        if (!recommendations || recommendations.length === 0) {
+            container.innerHTML = '<div class="col-12 text-muted text-center">추천 데이터가 없습니다.</div>';
+            return;
+        }
+
+        const badges = ['bg-danger', 'bg-primary', 'bg-success', 'bg-secondary'];
+        const icons = ['bi-trophy-fill', 'bi-award-fill', 'bi-fire', 'bi-gem'];
+
+        container.innerHTML = recommendations.map((rec, index) => `
+            <div class="col-md-6 col-lg-3 mb-3">
+                <div class="card h-100 border-2 ${index === 0 ? 'border-danger' : ''}">
+                    <div class="card-header ${badges[index] || 'bg-secondary'} text-white">
+                        <h6 class="mb-0">
+                            <i class="bi ${icons[index] || 'bi-circle'}"></i>
+                            추천 ${rec.id}: ${rec.name}
+                        </h6>
+                    </div>
+                    <div class="card-body text-center">
+                        <div class="mb-3">
+                            ${rec.numbers.map(num => `<span class="lotto-ball">${num}</span>`).join(' ')}
+                        </div>
+                        <div class="mb-3">
+                            <span class="text-muted">보너스</span><br>
+                            <span class="lotto-ball bonus">${rec.bonus}</span>
+                        </div>
+                        <hr>
+                        <p class="small text-muted mb-2">${rec.description}</p>
+                        <ul class="list-unstyled small text-start">
+                            ${rec.reasons.map(r => `<li><i class="bi bi-check-circle text-success"></i> ${r}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderBonusFrequency(bonusFreq) {
+        const container = document.getElementById('bonusFrequency');
+
+        if (!bonusFreq || bonusFreq.length === 0) {
+            container.innerHTML = '<p class="text-muted">데이터가 없습니다.</p>';
+            return;
+        }
+
+        container.innerHTML = `
+            <table class="table table-sm table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>순위</th>
+                        <th>보너스 번호</th>
+                        <th>출현 횟수</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${bonusFreq.slice(0, 10).map((item, index) => `
+                        <tr ${index < 3 ? 'class="table-warning"' : ''}>
+                            <td><span class="badge ${index < 3 ? 'bg-warning text-dark' : 'bg-secondary'}">${index + 1}</span></td>
+                            <td><span class="lotto-ball small bonus">${item.number}</span></td>
+                            <td><strong>${item.count}회</strong></td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    }
+
+    function renderTop4Combinations(combinations) {
+        const container = document.getElementById('top4Combinations');
+
+        if (!combinations || combinations.length === 0) {
+            container.innerHTML = '<p class="text-muted">데이터가 없습니다.</p>';
+            return;
+        }
+
+        container.innerHTML = `
+            <table class="table table-sm">
+                <thead class="table-light">
+                    <tr>
+                        <th>조합</th>
+                        <th>출현</th>
+                        <th>보너스 번호들</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${combinations.map((item, index) => `
+                        <tr ${index === 0 ? 'class="table-primary"' : ''}>
+                            <td>
+                                ${item.combination.map(n => `<span class="lotto-ball small">${n}</span>`).join(' ')}
+                            </td>
+                            <td><strong>${item.count}회</strong></td>
+                            <td>
+                                ${item.bonus_numbers.map(b => `<span class="badge bg-secondary">${b}</span>`).join(' ')}
+                            </td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    }
+
+    function renderTop5Combinations(combinations) {
+        const container = document.getElementById('top5Combinations');
+
+        if (!combinations || combinations.length === 0) {
+            container.innerHTML = '<p class="text-muted">데이터가 없습니다.</p>';
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 60px;">순위</th>
+                            <th>5개 조합</th>
+                            <th style="width: 80px;">출현</th>
+                            <th>실제 당첨 회차</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${combinations.map((item, index) => `
+                            <tr>
+                                <td><span class="badge bg-primary">${index + 1}</span></td>
+                                <td>
+                                    ${item.combination.map(n => `<span class="lotto-ball small">${n}</span>`).join(' ')}
+                                </td>
+                                <td><strong>${item.count}회</strong></td>
+                                <td>
+                                    ${item.draws.map(d => `
+                                        <div class="mb-1">
+                                            <small class="text-muted">${d.draw_number}회:</small>
+                                            ${d.numbers.map(n => `<span class="lotto-ball small">${n}</span>`).join(' ')}
+                                            <span class="lotto-ball small bonus">${d.bonus_number}</span>
+                                        </div>
+                                    `).join('')}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    function renderMostFrequent(numbers) {
+        const container = document.getElementById('mostFrequent');
+
+        if (!numbers || numbers.length === 0) {
+            container.innerHTML = '<p class="text-muted">데이터가 없습니다.</p>';
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                ${numbers.map((item, index) => `
+                    <div class="text-center p-2 ${index < 5 ? 'bg-light rounded' : ''}">
+                        <span class="lotto-ball ${index < 5 ? '' : 'small'}">${item.number}</span>
+                        <br>
+                        <small class="${index < 5 ? 'fw-bold text-danger' : 'text-muted'}">${item.count}회</small>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+    }
+</script>
+{% endblock %}

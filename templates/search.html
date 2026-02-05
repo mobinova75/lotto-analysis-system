@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}검색 - 한국 로또 정보 시스템{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 페이지 헤더 -->
+    <div class="col-12 mb-4">
+        <h1 class="display-5">
+            <i class="bi bi-search text-primary"></i> 회차 검색
+        </h1>
+        <p class="lead">원하는 회차의 로또 번호를 검색합니다</p>
+    </div>
+
+    <!-- 검색 폼 -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-search"></i> 회차 번호 검색
+                </h5>
+            </div>
+            <div class="card-body">
+                <form id="drawSearchForm">
+                    <div class="mb-3">
+                        <label class="form-label">회차 번호</label>
+                        <input type="number" class="form-control" id="drawNumber"
+                               min="1" placeholder="예: 1050" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search"></i> 검색
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-calendar-range"></i> 날짜 범위 검색
+                </h5>
+            </div>
+            <div class="card-body">
+                <form id="dateSearchForm">
+                    <div class="mb-3">
+                        <label class="form-label">시작 날짜</label>
+                        <input type="date" class="form-control" id="startDate" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">종료 날짜</label>
+                        <input type="date" class="form-control" id="endDate" required>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="bi bi-search"></i> 검색
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 검색 결과 -->
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-list-ul"></i> 검색 결과
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="searchResults">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i> 검색 조건을 입력하고 검색 버튼을 클릭하세요.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // 회차 번호 검색
+    document.getElementById('drawSearchForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const drawNumber = document.getElementById('drawNumber').value;
+
+        showLoading();
+        try {
+            const response = await fetch(`/api/draws/${drawNumber}`);
+            const data = await response.json();
+
+            hideLoading();
+
+            if (response.ok) {
+                displayResults([data], '단일 회차 검색');
+            } else {
+                showError(data.detail || '회차를 찾을 수 없습니다.');
+            }
+        } catch (error) {
+            hideLoading();
+            showError('검색 중 오류가 발생했습니다: ' + error.message);
+        }
+    });
+
+    // 날짜 범위 검색
+    document.getElementById('dateSearchForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+
+        showLoading();
+        try {
+            const response = await fetch(`/api/draws/date-range?start_date=${startDate}&end_date=${endDate}`);
+            const data = await response.json();
+
+            hideLoading();
+
+            if (response.ok) {
+                if (data.count > 0) {
+                    displayResults(data.draws, '날짜 범위 검색');
+                } else {
+                    showError('해당 기간에 추첨된 회차가 없습니다.');
+                }
+            } else {
+                showError('검색 중 오류가 발생했습니다.');
+            }
+        } catch (error) {
+            hideLoading();
+            showError('검색 중 오류가 발생했습니다: ' + error.message);
+        }
+    });
+
+    function displayResults(draws, title) {
+        const resultsDiv = document.getElementById('searchResults');
+
+        resultsDiv.innerHTML = `
+            <h5 class="mb-3">${title} (${draws.length}건)</h5>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>회차</th>
+                            <th>추첨일</th>
+                            <th>당첨번호</th>
+                            <th>보너스</th>
+                            <th>1등 당첨금</th>
+                            <th>1등 당첨자</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${draws.map(draw => `
+                            <tr>
+                                <td><strong>${draw.draw_number}</strong></td>
+                                <td>${draw.draw_date}</td>
+                                <td>
+                                    ${draw.numbers.map(num =>
+                                        `<span class="lotto-ball small">${num}</span>`
+                                    ).join(' ')}
+                                </td>
+                                <td>
+                                    <span class="lotto-ball small bonus">${draw.bonus_number}</span>
+                                </td>
+                                <td>${draw.first_prize_amount.toLocaleString()}원</td>
+                                <td>${draw.first_prize_winners}명</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    function showError(message) {
+        document.getElementById('searchResults').innerHTML = `
+            <div class="alert alert-warning">
+                <i class="bi bi-exclamation-triangle"></i> ${message}
+            </div>
+        `;
+    }
+</script>
+{% endblock %}
